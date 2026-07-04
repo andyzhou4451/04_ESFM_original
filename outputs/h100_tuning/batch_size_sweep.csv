@@ -1,0 +1,5 @@
+trial_id,batch_size,effective_batch_size,patch_size,precision,num_workers,prefetch_factor,pin_memory,persistent_workers,channels_last,torch_compile,max_memory_allocated_gb,max_memory_reserved_gb,memory_utilization,free_memory_gb,step_time_mean,step_time_p50,step_time_p90,samples_per_second,pixels_per_second,gpu_utilization,oom,nan_or_inf,stable,error
+0,1,1,2,bf16,4,2,True,True,True,False,9.775,11.5,0.14375,68.5,0.22,0.22,0.24200000000000002,4.545454545454546,296181.8181818182,,False,False,True,dry_run_mock
+1,1,1,2,bf16,4,2,True,True,True,True,9.775,11.5,0.14375,68.5,0.22,0.22,0.24200000000000002,4.545454545454546,296181.8181818182,,False,False,True,dry_run_mock
+2,1,1,2,bf16,4,2,True,True,False,False,9.775,11.5,0.14375,68.5,0.22,0.22,0.24200000000000002,4.545454545454546,296181.8181818182,,False,False,True,dry_run_mock
+3,1,1,2,bf16,4,2,True,True,False,True,9.775,11.5,0.14375,68.5,0.22,0.22,0.24200000000000002,4.545454545454546,296181.8181818182,,False,False,True,dry_run_mock

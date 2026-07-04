@@ -1,0 +1,7 @@
+# PyTorch 请优先按集群 CUDA 版本通过官网或管理员提供的模块安装，本行不固定 torch 版本。
+# torch>=2.1
+# torchvision 与 torchaudio 本项目不强依赖，可按集群环境选择安装。
+numpy>=1.23
+PyYAML>=6.0
+pandas>=1.5
+tensorboard>=2.12

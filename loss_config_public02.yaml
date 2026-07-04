@@ -1,0 +1,21 @@
+# Loss 配置文件：支持 masked MSE/MAE/Huber 和变量权重。
+# 训练脚本会把本文件加载到 config.loss。
+
+# loss 根节点。
+loss:
+  # 默认使用 MSE 训练 ERA5 连续场。
+  type: mse
+  # 只在 y_mask 有效区域计算监督。
+  masked: true
+  # 启用按变量类型加权。
+  per_variable_weight: true
+  # 保留按层次加权接口。
+  per_level_weight: false
+  # Huber loss 的 delta，仅 type=huber 时使用。
+  huber_delta: 1.0
+  # 变量权重配置，t 和 q 默认权重相同；归一化后量级由 mean/std 处理。
+  variables:
+    # 温度变量权重。
+    t: 1.0
+    # 比湿变量权重。
+    q: 1.0

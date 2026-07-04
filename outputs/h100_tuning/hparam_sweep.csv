@@ -1,0 +1,4 @@
+trial_id,learning_rate,weight_decay,warmup_steps,grad_clip_norm,objective,val_rmse,val_global_vector_wind_rmse,train_loss,samples_per_second,stable,nan_or_inf,returncode,error
+0,0.0005908060857213808,0.0001,2000,1.0,1.4511995031208291,1.4511995031208291,,1.3060795528087463,1.0,True,False,0,dry_run_mock
+1,0.0007655238955552604,0.0003,0,1.0,1.4345353024145455,1.4345353024145455,,1.291081772173091,1.0,True,False,0,dry_run_mock
+2,6.0721653939052665e-05,0.001,1000,1.0,1.6349231288230737,1.6349231288230737,,1.4714308159407663,1.0,True,False,0,dry_run_mock

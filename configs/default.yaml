@@ -1,0 +1,261 @@
+# 单卡 H100 80GB 默认训练配置：本配置遵循 google-research/tuning_playbook 的短跑 sweep 与可复现记录思想。
+# 本配置是最终训练入口配置，默认不启用 DDP，不需要 torchrun，直接使用 python train.py --device cuda:0。
+
+# 硬件配置：用于约束自动 batch 搜索和训练入口的默认设备。
+hardware:
+  # 目标 GPU 型号，用于日志和 summary 记录。
+  gpu: H100_80GB
+  # 默认只使用单张 GPU，避免 torchrun 多进程误占多卡。
+  single_gpu: true
+  # 默认绑定第 0 张可见 CUDA GPU。
+  device: cuda:0
+  # 自动搜索推荐优先接近 88% reserved 显存，但不强行占满显存。
+  target_memory_utilization: 0.88
+  # 自动搜索硬约束：reserved 显存比例不得超过 94%。
+  max_memory_utilization: 0.94
+  # 自动搜索硬约束：至少保留 4 GiB 空闲显存，给 CUDA context、临时张量和文件系统波动留余量。
+  min_free_memory_gb: 4
+  # batch/dataloader/precision benchmark 正式统计 step 数。
+  benchmark_steps: 30
+  # batch/dataloader/precision benchmark warmup step 数，不计入吞吐统计。
+  warmup_steps: 10
+
+# 任务设置：保持 ESFM 论文中的 forecast + masking 思路。
+task:
+  # 使用完整复现模式，训练目标默认是 t0 到 t0+lead_time 的 ERA5 状态预报。
+  mode: full_reproduce
+  # 保留 t/q 13 层精简模式开关，便于显存或数据不足时快速跑通。
+  support_tq13_only: true
+
+# 模型设置：默认 base；H100 自动搜索会在 patch_size 候选中覆盖 patch_size。
+model_size: base
+# 默认 patch size，181×360 会由 tokenizer 安全 padding 后再分 patch。
+patch_size: 4
+# 默认窗口大小，用于局部窗口 attention。
+window_size: 6
+# activation checkpointing 默认关闭，因为它通常降低吞吐，仅在 OOM 时由 sweep 测试。
+activation_checkpointing: false
+
+# 设备类别：本项目面向 NVIDIA GPU，旧 npu/ascend 配置会在 Python 入口中被拒绝。
+accelerator: gpu
+# PyTorch 设备类型：H100 使用 cuda，不能使用 npu。
+device_type: cuda
+# 是否启用 DDP：单卡 H100 默认 false；只有用户显式设置 true 并用 torchrun 才启用。
+distributed: false
+# 分布式后端：即使默认单卡，也保留 nccl 作为显式多卡时的 GPU 后端。
+distributed_backend: nccl
+# DDP 初始化超时分钟数：单卡模式不会初始化进程组。
+ddp_timeout_minutes: 60
+
+# 随机种子：保证 sweep、DataLoader worker 和短跑实验可复现。
+seed: 1024
+# 正式训练 epoch 数：可通过 --epochs 覆盖。
+epochs: 100
+# 最大优化 step：0 表示不限；短跑 LR sweep 会覆盖该字段。
+max_steps: 0
+
+# 单卡训练参数：batch_size 会由 H100 sweep 自动推荐。
+training:
+  # 初始 batch size；真正推荐值由 scripts/tune_h100_single_gpu.py 写入 recommended_config.yaml。
+  batch_size: 1
+  # 单卡默认 effective batch 等于 batch_size，不用梯度累积假装大 batch。
+  effective_batch_size: batch_size
+  # 单卡吞吐优化默认不使用梯度累积。
+  gradient_accumulation_steps: 1
+  # 最大 epoch 默认继承上面的 epochs。
+  max_epochs: keep_existing_or_config
+  # 最大 step 默认继承上面的 max_steps。
+  max_steps: keep_existing_or_config
+  # 梯度裁剪由短跑 sweep 自动选择，初始值为 1.0。
+  grad_clip_norm: 1.0
+  # 每 20 个优化 step 打印一次训练日志。
+  log_every_n_steps: 20
+  # 每个 epoch 验证一次。
+  validate_every_n_epochs: 1
+  # 每个 epoch 保存一次 last checkpoint。
+  save_every_n_epochs: 1
+
+# DataLoader 默认参数：实际推荐由 batch/dataloader sweep 自动确定。
+batch_size: 1
+# 梯度累积步数：单卡默认 1，除非需要固定 effective batch。
+grad_accum_steps: 1
+# DataLoader worker 初始值：H100 单卡建议从 8 开始，再 sweep 4/8/12/16。
+num_workers: 8
+# 锁页内存：CUDA 训练启用，配合 non_blocking=True 降低 H2D 等待。
+pin_memory: true
+# 常驻 worker：长训时减少 epoch 切换开销。
+persistent_workers: true
+# 预取因子：每个 worker 预取 4 个 batch，后续 sweep 2/4/8。
+prefetch_factor: 4
+# 主进程 PyTorch CPU 线程数：避免和 DataLoader worker 抢 CPU。
+torch_num_threads: 1
+# PyTorch inter-op 线程数：避免超算 CPU oversubscription。
+torch_interop_threads: 1
+# 是否丢弃最后不完整 batch：单卡默认 false，保证样本利用完整。
+drop_last: false
+
+# 精度和编译配置：H100 默认优先 BF16 + TF32 + channels_last + compile。
+precision:
+  # 默认启用 AMP。
+  amp: true
+  # H100 默认使用 BF16，因为 BF16 通常比 FP16 更稳且不需要 loss scaling。
+  amp_dtype: bf16
+  # 允许 FP32 fallback 使用 TF32 Tensor Core。
+  allow_tf32: true
+  # 使用 high matmul precision，兼顾速度和数值稳定。
+  matmul_precision: high
+  # 允许 channels_last；调参脚本会 benchmark 后决定是否保留。
+  channels_last: true
+  # 默认尝试 torch.compile；训练入口有失败回退机制。
+  compile: true
+  # H100 固定 shape 训练优先尝试 max-autotune。
+  compile_mode: max-autotune
+# 如果 BF16 不支持或数值异常，允许自动 fallback。
+auto_amp_fallback: true
+# 输入 shape 固定时启用 cuDNN benchmark。
+cudnn_benchmark: true
+# fused AdamW 默认关闭，避免老 PyTorch 版本不兼容；确认版本后可在 sweep 中启用。
+fused_adamw: false
+
+# 优化器配置：Tuning Playbook 要求 batch 改变后重新 sweep LR/正则。
+optimizer:
+  # 默认优化器使用 AdamW。
+  name: AdamW
+  # 学习率由 LR sweep 推荐，初始占位由规范化函数保留为已有 learning_rate。
+  lr: auto_from_lr_sweep
+  # 权重衰减由 weight_decay sweep 推荐。
+  weight_decay: auto_from_sweep
+  # AdamW beta2=0.95 是 transformer/天气模型常用稳定选择。
+  betas: [0.9, 0.95]
+  # AdamW eps 使用 1e-8。
+  eps: 1.0e-8
+# 初始学习率：tune_hparams.py 会覆盖。
+learning_rate: 0.0005
+# 初始权重衰减：tune_hparams.py 会覆盖。
+weight_decay: 0.0001
+# 初始梯度裁剪：tune_hparams.py 会覆盖。
+grad_clip_norm: 1.0
+
+# 学习率调度：默认 warmup + cosine。
+scheduler:
+  # 使用 cosine decay。
+  name: cosine
+  # warmup steps 由 sweep 推荐，初始值 1000。
+  warmup_steps: 1000
+  # 最小学习率为峰值学习率的 5%。
+  min_lr_ratio: 0.05
+
+# Tuning Playbook 风格的短跑调参配置。
+tuning:
+  # 启用调参配置块。
+  enabled: true
+  # 使用 quasi-random 采样，避免只做规则网格。
+  method: quasi_random
+  # batch 搜索候选。
+  batch_size_candidates: [1, 2, 4, 8, 16, 32]
+  # patch/tile 搜索候选。
+  patch_size_candidates: [2, 4, 6, 8]
+  # DataLoader worker 搜索候选。
+  num_workers_candidates: [4, 8, 12, 16]
+  # prefetch 搜索候选。
+  prefetch_factor_candidates: [2, 4, 8]
+  # precision 搜索候选，H100 优先 bf16。
+  precision_candidates: [bf16, fp16, fp32]
+  # channels_last 搜索候选。
+  channels_last_candidates: [true, false]
+  # compile 搜索候选，先测 eager 再测 compile。
+  compile_candidates: [false, true]
+  # LR sweep 配置。
+  lr_sweep:
+    # 启用 LR sweep。
+    enabled: true
+    # 默认 12 个短跑 trial。
+    num_trials: 12
+    # 最小学习率。
+    min_lr: 1.0e-6
+    # 最大学习率。
+    max_lr: 3.0e-3
+    # log 均匀采样。
+    scale: log
+    # 每个 LR trial 的短跑 step 数。
+    short_run_steps: 500
+  # weight decay sweep 配置。
+  weight_decay_sweep:
+    # 启用 weight decay sweep。
+    enabled: true
+    # 候选 weight decay。
+    values: [0.0, 1.0e-5, 3.0e-5, 1.0e-4, 3.0e-4, 1.0e-3]
+  # warmup sweep 配置。
+  warmup_sweep:
+    # 启用 warmup sweep。
+    enabled: true
+    # 候选 warmup steps。
+    values: [0, 500, 1000, 2000, 4000]
+  # 梯度裁剪 sweep 配置。
+  gradient_clip_sweep:
+    # 启用梯度裁剪 sweep。
+    enabled: true
+    # null 表示关闭裁剪，其余为 clip norm。
+    values: [null, 1.0, 5.0]
+  # 最终 trial 选择目标。
+  objective:
+    # 主目标优先使用全局 vector wind RMSE；若当前 t/q 配置无风场，则回退 val_rmse。
+    primary: val_global_vector_rmse
+    # 次级目标用于同等验证性能下的吞吐、稳定性和显存选择。
+    secondary: [samples_per_second, stability, memory_utilization, train_loss]
+
+# 日志和输出目录：保持 outputs 结构，便于 sweep 和正式训练分离。
+log_dir: outputs/logs
+# 性能 jsonl 输出目录。
+performance_log_dir: outputs/logs
+# checkpoint 输出目录。
+checkpoint_dir: outputs/checkpoints
+# TensorBoard 输出目录。
+tensorboard_dir: outputs/tensorboard
+# 推理输出目录。
+prediction_dir: outputs/predictions
+# 训练日志打印间隔。
+log_interval: 20
+# 验证频率。
+validate_every_n_epochs: 1
+# checkpoint 保存频率。
+save_every_n_epochs: 1
+
+# 权重策略：严格禁止外部预训练或自动恢复。
+pretrained: false
+# 禁止训练入口加载外部 checkpoint。
+checkpoint: null
+# 默认不恢复训练；恢复本项目 checkpoint 必须同时传 --allow_resume true。
+resume_from_checkpoint: null
+# 默认不允许恢复，防止误把外部权重当作断点。
+allow_resume: false
+# 禁止加载外部 backbone。
+load_backbone: false
+# 禁止加载外部 encoder。
+load_encoder: false
+# 禁止加载外部 model。
+load_model: false
+# 禁止 Hugging Face 模型地址。
+hf_model: null
+# 禁止外部 weights 字段。
+weights: null
+# 禁止外部 ckpt_path 字段。
+ckpt_path: null
+
+# debug 设置：命令行 --debug true 会覆盖此值。
+debug: false
+# debug 模式最多读取的样本数，避免扫描过多数据。
+debug_max_samples: 8
+# 正式模式样本上限：0 表示不限制。
+max_samples: 0
+# 训练 batch 限制：0 表示不限制。
+limit_train_batches: 0
+# 验证 batch 限制：默认每轮验证 1 个 batch，正式评估可设 0 或更大。
+limit_val_batches: 1
+
+# 推理设置：推理脚本通过 --checkpoint 显式传入本项目训练得到的权重。
+inference:
+  # rollout 默认 56 步，对应 6 小时时效下 14 天。
+  num_rollout_steps: 56
+  # 默认不加载 checkpoint；推理时用 --checkpoint 指向 outputs/checkpoints/esfm_public02_best.pt。
+  checkpoint: null

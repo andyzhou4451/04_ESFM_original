@@ -1,0 +1,50 @@
+[
+  {
+    "trial_id": 0,
+    "learning_rate": 0.0005908060857213808,
+    "weight_decay": 0.0001,
+    "warmup_steps": 2000,
+    "grad_clip_norm": 1.0,
+    "objective": 1.4511995031208291,
+    "val_rmse": 1.4511995031208291,
+    "val_global_vector_wind_rmse": "",
+    "train_loss": 1.3060795528087463,
+    "samples_per_second": 1.0,
+    "stable": true,
+    "nan_or_inf": false,
+    "returncode": 0,
+    "error": "dry_run_mock"
+  },
+  {
+    "trial_id": 1,
+    "learning_rate": 0.0007655238955552604,
+    "weight_decay": 0.0003,
+    "warmup_steps": 0,
+    "grad_clip_norm": 1.0,
+    "objective": 1.4345353024145455,
+    "val_rmse": 1.4345353024145455,
+    "val_global_vector_wind_rmse": "",
+    "train_loss": 1.291081772173091,
+    "samples_per_second": 1.0,
+    "stable": true,
+    "nan_or_inf": false,
+    "returncode": 0,
+    "error": "dry_run_mock"
+  },
+  {
+    "trial_id": 2,
+    "learning_rate": 6.0721653939052665e-05,
+    "weight_decay": 0.001,
+    "warmup_steps": 1000,
+    "grad_clip_norm": 1.0,
+    "objective": 1.6349231288230737,
+    "val_rmse": 1.6349231288230737,
+    "val_global_vector_wind_rmse": "",
+    "train_loss": 1.4714308159407663,
+    "samples_per_second": 1.0,
+    "stable": true,
+    "nan_or_inf": false,
+    "returncode": 0,
+    "error": "dry_run_mock"
+  }
+]

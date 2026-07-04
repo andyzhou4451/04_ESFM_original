@@ -1,0 +1,126 @@
+# 主配置文件：面向 /public02 数据和单节点 2×H100 的完整复现训练。
+# 本文件只保存训练、分布式、性能和输出目录参数；数据路径放在 dataset_config_public02.yaml。
+
+# 任务设置：保持 ESFM 论文中的 forecast + masking 思路。
+task:
+  # 使用完整复现模式，训练目标默认是 t0 到 t0+lead_time 的 ERA5 状态预报。
+  mode: full_reproduce
+  # 保留 t/q 13 层精简模式开关，便于显存或数据不足时快速跑通。
+  support_tq13_only: true
+
+# 模型设置：默认用 base，H100 上优先稳定运行。
+model_size: base
+# 设备类别：本项目面向 NVIDIA GPU，旧 npu/ascend 配置会在 Python 入口中被拒绝。
+accelerator: gpu
+# PyTorch 设备类型：H100 使用 cuda，不能使用 npu。
+device_type: cuda
+# 随机种子：每个 rank 会在此基础上加 rank，避免 worker 随机数完全相同。
+seed: 1024
+# 正式训练 epoch 数：可通过 --epochs 覆盖。
+epochs: 100
+# 每个 GPU 进程的 batch size：2×H100 上先用 1 保守稳定，再按显存逐步增大。
+batch_size: 1
+# 梯度累积步数：等效全局 batch = batch_size × world_size × grad_accum_steps。
+grad_accum_steps: 2
+# DataLoader worker 数：每个 rank 使用 8 个 CPU worker，对应脚本中 cpus-per-task=8。
+num_workers: 8
+# 锁页内存：CUDA 训练时启用，配合 non_blocking=True 降低 H2D 拷贝等待。
+pin_memory: true
+# 常驻 worker：减少每个 epoch 重启 Python worker 的开销。
+persistent_workers: true
+# 预取因子：每个 worker 预取 4 个 batch，用于隐藏 NPY 读取延迟。
+prefetch_factor: 4
+# 每个训练进程的 PyTorch CPU 计算线程数：GPU 训练主进程默认 1，避免与 DataLoader worker 抢 CPU。
+torch_num_threads: 1
+# 每个训练进程的 PyTorch inter-op 线程数：默认 1，提升 Slurm CPU 配额可控性。
+torch_interop_threads: 1
+# 是否丢弃最后不完整 batch：DDP 下保守设 false，DistributedSampler 会补齐样本。
+drop_last: false
+
+# 优化器设置：AdamW 对 transformer/backbone 稳定。
+learning_rate: 0.0005
+# AdamW epsilon：较小 epsilon 适合归一化后的连续气象场。
+opt_eps: 0.000001
+# AdamW beta：0.95 的 beta2 常用于 transformer 训练。
+opt_betas: [0.9, 0.95]
+# 权重衰减：对 MLP/Conv/Attention 权重提供正则。
+weight_decay: 0.05
+# 梯度裁剪：避免从零训练早期 loss spike 导致不稳定。
+grad_clip_norm: 1.0
+# fused AdamW：不同 PyTorch/CUDA 版本兼容性不同，默认关闭，确认版本后可改 true。
+fused_adamw: false
+
+# 精度设置：H100 对 BF16 友好，默认使用 BF16 autocast。
+precision: bf16
+# 允许 TF32 matmul：提升 FP32 fallback 的 tensor core 利用率。
+allow_tf32: true
+# 启用 cuDNN benchmark：固定网格尺寸下让 cuDNN 选择较优卷积算法。
+cudnn_benchmark: true
+# matmul 精度策略：high 允许 PyTorch 使用更快的矩阵乘法路径。
+float32_matmul_precision: high
+
+# torch.compile 设置：默认关闭以保证首跑稳定，可在冒烟通过后用 --torch_compile true 开启。
+torch_compile: false
+# compile 模式：reduce-overhead 适合固定 shape 训练，但第一次编译会有额外耗时。
+torch_compile_mode: reduce-overhead
+# activation checkpointing：显存吃紧时设 true，以额外计算换显存。
+activation_checkpointing: false
+
+# DDP 设置：torchrun 会设置 RANK、WORLD_SIZE、LOCAL_RANK。
+distributed_backend: nccl
+# DDP 初始化超时分钟数：NFS/慢索引时给足初始化等待时间。
+ddp_timeout_minutes: 60
+# DDP 是否查找未使用参数：本模型所有参数参与前向，默认 false 更快。
+find_unused_parameters: false
+# DDP bucket 视图：减少梯度 bucket 额外内存拷贝。
+gradient_as_bucket_view: true
+# 静态图优化：默认 false，确认每步图完全一致后可改 true。
+ddp_static_graph: false
+
+# 日志和输出目录：目录由 Python 训练入口在 rank 0 创建。
+log_dir: logs
+# checkpoint 输出目录：只由 rank 0 写入。
+checkpoint_dir: checkpoints
+# TensorBoard 输出目录：只由 rank 0 写入。
+tensorboard_dir: tensorboard
+# 推理输出目录：用于 npy 预测结果。
+prediction_dir: logs/predictions
+# 训练日志打印间隔：按优化器 step 计数。
+log_interval: 10
+
+# 权重策略：严格禁止外部预训练或自动恢复。
+pretrained: false
+# 禁止训练入口加载外部 checkpoint。
+checkpoint: null
+# 默认不恢复训练；恢复本项目 checkpoint 必须同时传 --allow_resume true。
+resume_from_checkpoint: null
+# 默认不允许恢复，防止误把外部权重当作断点。
+allow_resume: false
+# 禁止加载外部 backbone。
+load_backbone: false
+# 禁止加载外部 encoder。
+load_encoder: false
+# 禁止加载外部 model。
+load_model: false
+# 禁止 Hugging Face 模型地址。
+hf_model: null
+# 禁止外部 weights 字段。
+weights: null
+# 禁止外部 ckpt_path 字段。
+ckpt_path: null
+
+# debug 设置：命令行 --debug true 会覆盖此值。
+debug: false
+# debug 模式最多读取的样本数，避免扫描过多数据。
+debug_max_samples: 8
+# 训练 batch 限制：0 表示不限制，debug 模式命令行可覆盖。
+limit_train_batches: 0
+# 验证 batch 限制：默认每轮验证 1 个 batch，正式评估可调大或设 0 后自行扩展。
+limit_val_batches: 1
+
+# 推理设置：推理脚本通过 --checkpoint 显式传入本项目训练得到的权重。
+inference:
+  # rollout 默认 56 步，对应 6 小时时效下 14 天。
+  num_rollout_steps: 56
+  # 默认不加载 checkpoint；推理时用 --checkpoint 指向 checkpoints/esfm_public02_best.pt。
+  checkpoint: null

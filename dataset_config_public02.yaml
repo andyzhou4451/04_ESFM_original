@@ -1,0 +1,242 @@
+# 数据配置文件：描述 /public02 上 ERA5、卫星和 GDAS PREPBUFR 数据。
+# 训练入口会把本文件加载到 config.dataset，并与主配置合并。
+
+# 数据集名称，用于日志和 checkpoint 记录。
+name: esfm_public02
+
+# 数据源列表：用于文档和检查脚本，不直接作为读取器 alias。
+data_sources:
+  # ERA5 用作输入背景场和监督标签。
+  - era5
+  # ATMS 卫星观测数据源。
+  - atms
+  # AMSU-A 卫星观测数据源。
+  - amsua
+  # MHS 卫星观测数据源。
+  - mhs
+  # HIRS4/HRS4 卫星观测数据源。
+  - hrs4
+  # GDAS PREPBUFR 常规观测数据源。
+  - gdas_prebufr
+
+# 真正传给 ObservationReader 的观测源 alias，禁止出现 satellite。
+obs_list:
+  # ATMS 具体传感器 alias。
+  - atms
+  # AMSU-A 具体传感器 alias。
+  - amsua
+  # MHS 具体传感器 alias。
+  - mhs
+  # HIRS4/HRS4 具体传感器 alias。
+  - hrs4
+  # GDAS PREPBUFR 具体常规观测 alias。
+  - gdas_prebufr
+
+# 路径配置：所有路径统一到 /public02/data。
+paths:
+  # 观测数据根目录。
+  obs_dir: /public02/data/Observation/observation_npy/
+  # ERA5 年/月日/变量层次嵌套目录根路径。
+  era5_dir: /public02/data/era5_np181x360_level13
+  # 低分辨率 ERA5 路径，本任务与 era5_dir 相同。
+  era5_lr_dir: /public02/data/era5_np181x360_level13
+  # mean/std 统计目录，不存在时可先运行 tools/generate_era5_mean_std.py。
+  scale_dir: /public02/data/era5_np181x360_level13/normalized_mean_std
+
+# ERA5 索引文件路径：rank 0 会构建，其他 rank 会复用。
+era5_index_path: logs/era5_public02_index.json
+# NPY mmap 模式：null 表示完整读入；可改 r 来降低内存峰值但可能增加随机读取开销。
+npy_mmap_mode: null
+# 是否严格检查 ERA5 缺文件：正式训练必须为 true。
+strict_era5: true
+# 正式模式样本上限：0 表示不限制；debug 模式单独使用主配置中的 debug_max_samples。
+max_samples: 0
+# 是否启用 ERA5 z-score 归一化：推荐 true。
+normalize_era5: true
+# 是否强制要求 mean/std 文件存在：首次调试可 false，正式训练建议 true。
+require_scale: false
+
+# 传感器分类：这里的 satellite 只是类别名，不会传给读取器。
+sensors:
+  # 卫星类传感器列表。
+  satellite:
+    # ATMS 属于卫星观测。
+    - atms
+    # AMSU-A 属于卫星观测。
+    - amsua
+    # MHS 属于卫星观测。
+    - mhs
+    # HRS4 属于卫星观测。
+    - hrs4
+  # 常规观测类列表。
+  conventional:
+    # GDAS PREPBUFR 作为 conventional/station-like 数据源。
+    - gdas_prebufr
+
+# 网格配置：当前 ERA5 数据是 1° 全球经纬度网格。
+grid:
+  # 网格类型为规则经纬度。
+  type: latlon
+  # 全球网格大小为 181×360。
+  shape: [181, 360]
+  # 水平分辨率为 1.0°。
+  resolution: 1.0
+
+# 输入变量列表：默认使用 t/q 13 层，共 26 个通道。
+input_vars:
+  # 温度 50 hPa 通道。
+  - t-50
+  # 温度 100 hPa 通道。
+  - t-100
+  # 温度 150 hPa 通道。
+  - t-150
+  # 温度 200 hPa 通道。
+  - t-200
+  # 温度 250 hPa 通道。
+  - t-250
+  # 温度 300 hPa 通道。
+  - t-300
+  # 温度 400 hPa 通道。
+  - t-400
+  # 温度 500 hPa 通道。
+  - t-500
+  # 温度 600 hPa 通道。
+  - t-600
+  # 温度 700 hPa 通道。
+  - t-700
+  # 温度 850 hPa 通道。
+  - t-850
+  # 温度 925 hPa 通道。
+  - t-925
+  # 温度 1000 hPa 通道。
+  - t-1000
+  # 比湿 50 hPa 通道。
+  - q-50
+  # 比湿 100 hPa 通道。
+  - q-100
+  # 比湿 150 hPa 通道。
+  - q-150
+  # 比湿 200 hPa 通道。
+  - q-200
+  # 比湿 250 hPa 通道。
+  - q-250
+  # 比湿 300 hPa 通道。
+  - q-300
+  # 比湿 400 hPa 通道。
+  - q-400
+  # 比湿 500 hPa 通道。
+  - q-500
+  # 比湿 600 hPa 通道。
+  - q-600
+  # 比湿 700 hPa 通道。
+  - q-700
+  # 比湿 850 hPa 通道。
+  - q-850
+  # 比湿 925 hPa 通道。
+  - q-925
+  # 比湿 1000 hPa 通道。
+  - q-1000
+
+# 目标变量列表：默认预测同一组 t/q 13 层。
+target_vars:
+  # 温度 50 hPa 通道。
+  - t-50
+  # 温度 100 hPa 通道。
+  - t-100
+  # 温度 150 hPa 通道。
+  - t-150
+  # 温度 200 hPa 通道。
+  - t-200
+  # 温度 250 hPa 通道。
+  - t-250
+  # 温度 300 hPa 通道。
+  - t-300
+  # 温度 400 hPa 通道。
+  - t-400
+  # 温度 500 hPa 通道。
+  - t-500
+  # 温度 600 hPa 通道。
+  - t-600
+  # 温度 700 hPa 通道。
+  - t-700
+  # 温度 850 hPa 通道。
+  - t-850
+  # 温度 925 hPa 通道。
+  - t-925
+  # 温度 1000 hPa 通道。
+  - t-1000
+  # 比湿 50 hPa 通道。
+  - q-50
+  # 比湿 100 hPa 通道。
+  - q-100
+  # 比湿 150 hPa 通道。
+  - q-150
+  # 比湿 200 hPa 通道。
+  - q-200
+  # 比湿 250 hPa 通道。
+  - q-250
+  # 比湿 300 hPa 通道。
+  - q-300
+  # 比湿 400 hPa 通道。
+  - q-400
+  # 比湿 500 hPa 通道。
+  - q-500
+  # 比湿 600 hPa 通道。
+  - q-600
+  # 比湿 700 hPa 通道。
+  - q-700
+  # 比湿 850 hPa 通道。
+  - q-850
+  # 比湿 925 hPa 通道。
+  - q-925
+  # 比湿 1000 hPa 通道。
+  - q-1000
+
+# pressure level 顺序：用于检查完整性和 per-level 指标。
+pressure_levels:
+  # 50 hPa 高空层。
+  - 50
+  # 100 hPa 高空层。
+  - 100
+  # 150 hPa 高空层。
+  - 150
+  # 200 hPa 高空层。
+  - 200
+  # 250 hPa 高空层。
+  - 250
+  # 300 hPa 高空层。
+  - 300
+  # 400 hPa 中高层。
+  - 400
+  # 500 hPa 中层。
+  - 500
+  # 600 hPa 中低层。
+  - 600
+  # 700 hPa 中低层。
+  - 700
+  # 850 hPa 低层。
+  - 850
+  # 925 hPa 近地低层。
+  - 925
+  # 1000 hPa 近地面层。
+  - 1000
+
+# 年份划分：右端为开区间。
+splits:
+  # 训练集使用 2010 到 2021 年。
+  train: [2010, 2022]
+  # 验证集使用 2022 年。
+  val: [2022, 2023]
+  # 测试集使用 2023 年。
+  test: [2023, 2024]
+
+# 预报时效：默认 6 小时，符合 ESFM nowcasting/rollout 基本实验。
+lead_time_hours: 6
+# 是否训练时扫描观测目录：默认 false，避免 DataLoader worker 重复扫描巨大目录。
+scan_observations_for_training: false
+# 是否融合与 ERA5 完全同形状同通道的网格观测：默认 false，避免错误字段映射。
+fuse_same_shape_observations: false
+# 观测时间窗口左边界：保留接口，避免使用 t0 之后观测造成信息泄露。
+obs_window_hours_before: 6
+# 观测时间窗口右边界：0 表示只使用 t0 及之前观测。
+obs_window_hours_after: 0

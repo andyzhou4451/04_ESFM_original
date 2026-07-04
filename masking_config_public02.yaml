@@ -1,0 +1,29 @@
+# Masking 配置文件：复现 ESFM 变量、层次、区域和缺测 masking 思想。
+# 训练脚本会把本文件加载到 config.masking。
+
+# masking 根节点。
+masking:
+  # 是否启用变量 masking。
+  enable_variable_masking: true
+  # 变量 masking 概率，ESFM 默认思想中约为 0.5。
+  variable_mask_prob: 0.5
+  # 是否启用 pressure level masking。
+  enable_level_masking: true
+  # pressure level masking 概率，ESFM 默认思想中约为 0.25。
+  level_mask_prob: 0.25
+  # 是否启用连续区域 masking。
+  enable_region_masking: true
+  # 区域 masking 触发概率，ESFM 默认思想中约为 0.25。
+  region_mask_prob: 0.25
+  # 区域 masking 的纬向比例。
+  region_height_frac: 0.25
+  # 区域 masking 的经向比例。
+  region_width_frac: 0.25
+  # 是否启用随机像素缺测 masking。
+  enable_random_missing_masking: true
+  # 随机像素缺测概率，用于增强鲁棒性。
+  random_missing_prob: 0.01
+  # 是否启用 source masking；当前单张量管线保留接口。
+  enable_source_masking: false
+  # source masking 概率，后续多源 token 化时使用。
+  source_mask_prob: 0.0

@@ -1,0 +1,15 @@
+# 任务配置：t/q 13 层精简 public02 任务。
+# 当前工程使用 argparse 入口，本文件用于记录任务语义和后续 Hydra 兼容。
+
+# 任务名称。
+name: esfm_tq13_only
+# 任务模式：ERA5 forecast + masking reconstruction。
+mode: tq13_only
+# 是否支持 t/q 13 层精简模式。
+support_tq13_only: true
+# 输入时间定义：t0 及之前观测。
+input_time: t0
+# 输出时间定义：t0 + lead_time。
+output_time: t0_plus_lead_time
+# 默认预报时效小时数。
+lead_time_hours: 6

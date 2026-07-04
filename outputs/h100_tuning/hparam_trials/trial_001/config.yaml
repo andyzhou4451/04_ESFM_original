@@ -1,0 +1,335 @@
+hardware:
+  gpu: H100_80GB
+  single_gpu: true
+  device: cuda:0
+  target_memory_utilization: 0.88
+  max_memory_utilization: 0.94
+  min_free_memory_gb: 4
+  benchmark_steps: 30
+  warmup_steps: 10
+task:
+  mode: full_reproduce
+  support_tq13_only: true
+model_size: base
+patch_size: 2
+window_size: 6
+activation_checkpointing: false
+accelerator: gpu
+device_type: cuda
+distributed: false
+distributed_backend: nccl
+ddp_timeout_minutes: 60
+seed: 1024
+epochs: 100
+max_steps: 5
+training:
+  batch_size: 1
+  effective_batch_size: 1
+  gradient_accumulation_steps: 1
+  max_epochs: 100
+  max_steps: 0
+  grad_clip_norm: 1.0
+  log_every_n_steps: 20
+  validate_every_n_epochs: 1
+  save_every_n_epochs: 1
+batch_size: 1
+grad_accum_steps: 1
+num_workers: 4
+pin_memory: true
+persistent_workers: true
+prefetch_factor: 2
+torch_num_threads: 1
+torch_interop_threads: 1
+drop_last: false
+precision: bf16
+auto_amp_fallback: true
+cudnn_benchmark: true
+fused_adamw: false
+optimizer:
+  name: AdamW
+  lr: auto_from_lr_sweep
+  weight_decay: auto_from_sweep
+  betas:
+  - 0.9
+  - 0.95
+  eps: 1.0e-08
+learning_rate: 0.0007655238955552604
+weight_decay: 0.0003
+grad_clip_norm: 1.0
+scheduler:
+  name: cosine
+  warmup_steps: 1000
+  min_lr_ratio: 0.05
+tuning:
+  enabled: true
+  method: quasi_random
+  batch_size_candidates:
+  - 1
+  - 2
+  - 4
+  - 8
+  - 16
+  - 32
+  patch_size_candidates:
+  - 2
+  - 4
+  - 6
+  - 8
+  num_workers_candidates:
+  - 4
+  - 8
+  - 12
+  - 16
+  prefetch_factor_candidates:
+  - 2
+  - 4
+  - 8
+  precision_candidates:
+  - bf16
+  - fp16
+  - fp32
+  channels_last_candidates:
+  - true
+  - false
+  compile_candidates:
+  - false
+  - true
+  lr_sweep:
+    enabled: true
+    num_trials: 12
+    min_lr: 1.0e-06
+    max_lr: 0.003
+    scale: log
+    short_run_steps: 500
+  weight_decay_sweep:
+    enabled: true
+    values:
+    - 0.0
+    - 1.0e-05
+    - 3.0e-05
+    - 0.0001
+    - 0.0003
+    - 0.001
+  warmup_sweep:
+    enabled: true
+    values:
+    - 0
+    - 500
+    - 1000
+    - 2000
+    - 4000
+  gradient_clip_sweep:
+    enabled: true
+    values:
+    - null
+    - 1.0
+    - 5.0
+  objective:
+    primary: val_global_vector_rmse
+    secondary:
+    - samples_per_second
+    - stability
+    - memory_utilization
+    - train_loss
+log_dir: outputs/h100_tuning/hparam_trials/trial_001/logs
+performance_log_dir: outputs/h100_tuning/hparam_trials/trial_001/logs
+checkpoint_dir: outputs/h100_tuning/hparam_trials/trial_001/checkpoints
+tensorboard_dir: outputs/h100_tuning/hparam_trials/trial_001/tensorboard
+prediction_dir: outputs/predictions
+log_interval: 20
+validate_every_n_epochs: 1
+save_every_n_epochs: 1
+pretrained: false
+checkpoint: null
+resume_from_checkpoint: null
+allow_resume: false
+load_backbone: false
+load_encoder: false
+load_model: false
+hf_model: null
+weights: null
+ckpt_path: null
+debug: false
+debug_max_samples: 8
+max_samples: 0
+limit_train_batches: 0
+limit_val_batches: 1
+inference:
+  num_rollout_steps: 56
+  checkpoint: null
+dataset:
+  name: esfm_public02
+  data_sources:
+  - era5
+  - atms
+  - amsua
+  - mhs
+  - hrs4
+  - gdas_prebufr
+  obs_list:
+  - atms
+  - amsua
+  - mhs
+  - hrs4
+  - gdas_prebufr
+  paths:
+    obs_dir: /public02/data/Observation/observation_npy/
+    era5_dir: /public02/data/era5_np181x360_level13
+    era5_lr_dir: /public02/data/era5_np181x360_level13
+    scale_dir: /public02/data/era5_np181x360_level13/normalized_mean_std
+  era5_index_path: logs/era5_public02_index.json
+  npy_mmap_mode: null
+  strict_era5: true
+  max_samples: 0
+  normalize_era5: true
+  require_scale: false
+  sensors:
+    satellite:
+    - atms
+    - amsua
+    - mhs
+    - hrs4
+    conventional:
+    - gdas_prebufr
+  grid:
+    type: latlon
+    shape:
+    - 181
+    - 360
+    resolution: 1.0
+  input_vars:
+  - t-50
+  - t-100
+  - t-150
+  - t-200
+  - t-250
+  - t-300
+  - t-400
+  - t-500
+  - t-600
+  - t-700
+  - t-850
+  - t-925
+  - t-1000
+  - q-50
+  - q-100
+  - q-150
+  - q-200
+  - q-250
+  - q-300
+  - q-400
+  - q-500
+  - q-600
+  - q-700
+  - q-850
+  - q-925
+  - q-1000
+  target_vars:
+  - t-50
+  - t-100
+  - t-150
+  - t-200
+  - t-250
+  - t-300
+  - t-400
+  - t-500
+  - t-600
+  - t-700
+  - t-850
+  - t-925
+  - t-1000
+  - q-50
+  - q-100
+  - q-150
+  - q-200
+  - q-250
+  - q-300
+  - q-400
+  - q-500
+  - q-600
+  - q-700
+  - q-850
+  - q-925
+  - q-1000
+  pressure_levels:
+  - 50
+  - 100
+  - 150
+  - 200
+  - 250
+  - 300
+  - 400
+  - 500
+  - 600
+  - 700
+  - 850
+  - 925
+  - 1000
+  splits:
+    train:
+    - 2010
+    - 2022
+    val:
+    - 2022
+    - 2023
+    test:
+    - 2023
+    - 2024
+  lead_time_hours: 6
+  scan_observations_for_training: false
+  fuse_same_shape_observations: false
+  obs_window_hours_before: 6
+  obs_window_hours_after: 0
+loss:
+  type: mse
+  masked: true
+  per_variable_weight: true
+  per_level_weight: false
+  huber_delta: 1.0
+  variables:
+    t: 1.0
+    q: 1.0
+masking:
+  enable_variable_masking: true
+  variable_mask_prob: 0.5
+  enable_level_masking: true
+  level_mask_prob: 0.25
+  enable_region_masking: true
+  region_mask_prob: 0.25
+  region_height_frac: 0.25
+  region_width_frac: 0.25
+  enable_random_missing_masking: true
+  random_missing_prob: 0.01
+  enable_source_masking: false
+  source_mask_prob: 0.0
+precision_settings:
+  amp: true
+  amp_dtype: bf16
+  allow_tf32: true
+  matmul_precision: high
+  channels_last: true
+  compile: true
+  compile_mode: max-autotune
+allow_tf32: true
+float32_matmul_precision: high
+channels_last: true
+torch_compile: false
+torch_compile_mode: max-autotune
+gpu: H100_80GB
+single_gpu: true
+device: cuda:0
+target_memory_utilization: 0.88
+max_memory_utilization: 0.94
+min_free_memory_gb: 4.0
+benchmark_steps: 30
+warmup_steps_for_benchmark: 10
+optimizer_name: AdamW
+opt_betas:
+- 0.9
+- 0.95
+opt_eps: 1.0e-08
+scheduler_name: cosine
+warmup_steps: 0
+min_lr_ratio: 0.05
+effective_batch_size: 1
+trial_id: 1
